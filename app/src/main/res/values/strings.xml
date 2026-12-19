@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">CraftMaster Toolbox</string>
+    <string name="nav_launcher">Launcher</string>
+    <string name="nav_toolbox">Toolbox</string>
+    <string name="nav_library">Packs</string>
+    <string name="nav_waypoints">Waypoints</string>
+    <string name="action_launch_game">Launch Minecraft</string>
+    <string name="action_open_floating_menu">Toolbox Menu</string>
+    <string name="action_copy_command">Copy Command</string>
+    <string name="action_import_pack">Import Pack</string>
+    <string name="action_save_preset">Save Preset</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_reset">Reset</string>
+    <string name="label_mcpe_detected">MCPE Detected</string>
+    <string name="label_mcpe_not_installed">Not Installed</string>
+    <string name="label_version_profile">Target Version</string>
+    <string name="label_floating_bubble">Floating Toolbox</string>
+    <string name="cd_app_logo">CraftMaster Toolbox emblem</string>
+    <string name="cd_hero_banner">Voxel emerald cavern landscape</string>
+    <string name="cd_floating_bubble">Open Master Toolbox menu</string>
+    <string name="cd_copy_command">Copy generated command</string>
+    <string name="cd_close_menu">Close Toolbox menu</string>
+    <string name="cd_delete_item">Remove entry</string>
+    <string name="cd_launch_pack">Open pack in Minecraft</string>
+    <string name="msg_command_copied">Command copied to clipboard</string>
+    <string name="msg_mcpe_missing">Minecraft Bedrock was not found on this device</string>
+    <string name="msg_pack_imported">Pack imported to local catalog</string>
+    <string name="msg_pack_import_failed">Could not read selected archive</string>
+    <string name="msg_preset_saved">Preset saved</string>
+    <string name="msg_waypoint_saved">Waypoint saved</string>
+    <string name="msg_invalid_coords">Enter valid numeric coordinates</string>
+    <string name="empty_waypoints_title">No Waypoints Saved</string>
+    <string name="empty_waypoints_hint">Save coordinates for bases, portals, and mines to generate instant /tp commands.</string>
+    <string name="empty_packs_title">No Imported Packs Yet</string>
+    <string name="empty_packs_hint">Import .mcpack, .mcaddon, or .mcworld files to inspect manifests and launch them into Minecraft.</string>
+</resources>

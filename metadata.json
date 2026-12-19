@@ -1,0 +1,6 @@
+{
+  "name": "CraftMaster Toolbox",
+  "description": "Launcher, version-aware Bedrock command toolbox, floating menu, waypoint manager, and addon pack importer for MCPE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
