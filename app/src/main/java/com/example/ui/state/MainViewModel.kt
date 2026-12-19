@@ -11,6 +11,7 @@ import com.example.data.catalog.BedrockCatalog
 import com.example.data.engine.CommandEngine
 import com.example.data.engine.McpeDetector
 import com.example.data.engine.PackInspector
+import com.example.service.FloatingToolboxService
 import com.example.data.local.AppDatabase
 import com.example.data.local.CommandPresetEntity
 import com.example.data.local.ImportedPackEntity
@@ -87,6 +88,7 @@ data class MainUiState(
         McpeVersionProfile.MODERN
     ),
     val isImportingPack: Boolean = false,
+    val hasOverlayPermission: Boolean = false,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -121,11 +123,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = emptyList(),
     )
 
+    val isSystemOverlayRunning: StateFlow<Boolean> = FloatingToolboxService.isRunning
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     init {
         refreshInstalledMcpe()
+        refreshOverlayPermission()
+    }
+
+    fun refreshOverlayPermission() {
+        val granted = FloatingToolboxService.canDrawOverlays(getApplication())
+        _uiState.update { it.copy(hasOverlayPermission = granted) }
+    }
+
+    fun startSystemOverlay(): Boolean {
+        val app = getApplication<Application>()
+        val granted = FloatingToolboxService.canDrawOverlays(app)
+        _uiState.update { it.copy(hasOverlayPermission = granted) }
+        if (!granted) {
+            _messages.tryEmit("Grant 'Display over other apps' permission first")
+            return false
+        }
+        val started = FloatingToolboxService.start(app)
+        if (started) {
+            _messages.tryEmit("In-game floating button active")
+        }
+        return started
+    }
+
+    fun stopSystemOverlay() {
+        FloatingToolboxService.stop(getApplication())
+        _messages.tryEmit("In-game floating button stopped")
     }
 
     fun refreshInstalledMcpe() {
@@ -640,8 +670,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun launchMinecraft(packageName: String? = null) {
+        val app = getApplication<Application>()
+        if (preferences.value.floatingBubbleVisible && FloatingToolboxService.canDrawOverlays(app)) {
+            FloatingToolboxService.start(app)
+        } else if (preferences.value.floatingBubbleVisible && !FloatingToolboxService.canDrawOverlays(app)) {
+            _messages.tryEmit("Grant overlay permission to show the floating button inside Minecraft")
+        }
         val targetPkg = packageName ?: _uiState.value.installedMcpe.packageName
-        val launched = McpeDetector.launchMinecraft(getApplication(), targetPkg)
+        val launched = McpeDetector.launchMinecraft(app, targetPkg)
         if (!launched) {
             _messages.tryEmit("Minecraft Bedrock is not installed on this device.")
         }

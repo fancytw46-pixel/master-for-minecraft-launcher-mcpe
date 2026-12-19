@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,8 +33,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,18 +49,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.CommandPresetEntity
 import com.example.data.local.ToolboxPreferences
@@ -64,6 +83,7 @@ import com.example.ui.theme.DiamondCyan
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EnchantAmber
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.RedstoneCrimson
 
 @Composable
 fun LauncherScreen(
@@ -75,6 +95,49 @@ fun LauncherScreen(
     onNavigateToToolbox: (ToolboxTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isOverlayRunning by viewModel.isSystemOverlayRunning.collectAsStateWithLifecycle()
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.startSystemOverlay()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshOverlayPermission()
+                viewModel.refreshInstalledMcpe()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val openOverlaySettings = {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}"),
+        )
+        runCatching { context.startActivity(intent) }
+            .onFailure {
+                runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) }
+            }
+    }
+
+    val startOverlayWithNotifCheck = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.startSystemOverlay()
+        }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -275,7 +338,7 @@ fun LauncherScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Draggable in-app Master quick menu icon",
+                                text = "Auto-start floating button when launching MCPE",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -285,6 +348,119 @@ fun LauncherScreen(
                             onCheckedChange = viewModel::setFloatingBubbleVisible,
                             modifier = Modifier.testTag("toggle_floating_bubble"),
                         )
+                    }
+                }
+            }
+        }
+
+        // In-Game System Floating Overlay Permission & Control Card
+        item {
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = if (state.hasOverlayPermission) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                } else {
+                    EnchantAmber.copy(alpha = 0.55f)
+                },
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Layers,
+                                contentDescription = null,
+                                tint = if (state.hasOverlayPermission) EmeraldPrimary else EnchantAmber,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "In-Game Floating Button",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        StatusPill(
+                            text = when {
+                                isOverlayRunning -> "Active"
+                                state.hasOverlayPermission -> "Ready"
+                                else -> "Permission Needed"
+                            },
+                            accentColor = when {
+                                isOverlayRunning || state.hasOverlayPermission -> EmeraldPrimary
+                                else -> EnchantAmber
+                            },
+                            containerColor = when {
+                                isOverlayRunning || state.hasOverlayPermission -> MaterialTheme.colorScheme.primaryContainer
+                                else -> MaterialTheme.colorScheme.tertiaryContainer
+                            },
+                            leadingDot = true,
+                        )
+                    }
+
+                    Text(
+                        text = if (state.hasOverlayPermission) {
+                            "Displays a draggable Master Toolbox icon on top of Minecraft Bedrock with quick Player, Game, Items, Waypoint TP, and Build commands."
+                        } else {
+                            "Allow 'Display over other apps' so the floating toolbox button stays visible inside Minecraft."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (!state.hasOverlayPermission) {
+                        Button(
+                            onClick = { openOverlaySettings() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("grant_overlay_permission_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EnchantAmber,
+                                contentColor = Color(0xFF1F1400),
+                            ),
+                        ) {
+                            Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Grant Overlay Permission", style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else if (isOverlayRunning) {
+                        OutlinedButton(
+                            onClick = viewModel::stopSystemOverlay,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("stop_floating_overlay_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, RedstoneCrimson.copy(alpha = 0.7f)),
+                        ) {
+                            Icon(Icons.Rounded.Stop, contentDescription = null, tint = RedstoneCrimson, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Stop Floating Button", color = RedstoneCrimson, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else {
+                        Button(
+                            onClick = { startOverlayWithNotifCheck() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("start_floating_overlay_button"),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(Icons.Rounded.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Start Floating Button", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }

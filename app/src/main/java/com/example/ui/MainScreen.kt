@@ -87,6 +87,7 @@ fun CraftMasterApp(
     val waypoints by viewModel.waypoints.collectAsStateWithLifecycle()
     val presets by viewModel.presets.collectAsStateWithLifecycle()
     val packs by viewModel.importedPacks.collectAsStateWithLifecycle()
+    val isOverlayRunning by viewModel.isSystemOverlayRunning.collectAsStateWithLifecycle()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.ROUTE_LAUNCHER
@@ -251,8 +252,8 @@ fun CraftMasterApp(
                     }
                 }
 
-                // Signature draggable Master Toolbox Bubble
-                if (prefs.floatingBubbleVisible && !uiState.isFloatingMenuOpen) {
+                // Signature draggable Master Toolbox Bubble (hidden if system overlay is already active)
+                if (prefs.floatingBubbleVisible && !uiState.isFloatingMenuOpen && !isOverlayRunning) {
                     DraggableToolboxBubble(
                         onClick = { viewModel.setFloatingMenuOpen(true) },
                         modifier = Modifier
